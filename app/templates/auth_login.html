@@ -1,0 +1,32 @@
+{% extends "public_base.html" %}
+
+{% block title %}Вход в систему — {{ agency.agency_name if agency else "ИП Голубина О.Г." }}{% endblock %}
+
+{% block content %}
+<section class="standalone-shell">
+  <div class="container">
+    <div class="auth-wrap">
+      <h1>Вход в личный кабинет</h1>
+      <p class="auth-lead">
+        После авторизации откроется рабочая панель с вкладками согласно вашей роли.
+      </p>
+
+      <form method="post" action="/login" class="form">
+        <label class="field">
+          <span>Логин</span>
+          <input type="text" name="login" required placeholder="Введите логин" />
+        </label>
+        <label class="field">
+          <span>Пароль</span>
+          <input type="password" name="password" required placeholder="Введите пароль" />
+        </label>
+        <button type="submit" class="btn btn-primary">Войти</button>
+      </form>
+
+      <p class="auth-footer-link">
+        Нет аккаунта? <a href="/register">Зарегистрироваться как клиент</a>
+      </p>
+    </div>
+  </div>
+</section>
+{% endblock %}
