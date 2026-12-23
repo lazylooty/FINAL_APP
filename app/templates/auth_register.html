@@ -14,27 +14,86 @@
       <form method="post" action="/register" class="form">
         <label class="field">
           <span>ФИО *</span>
-          <input type="text" name="full_name" required placeholder="Иванов Иван Иванович" />
+          <input
+            type="text"
+            name="full_name"
+            required
+            minlength="2"
+            maxlength="150"
+            autocomplete="name"
+            placeholder="Иванов Иван Иванович"
+          />
         </label>
         <label class="field">
           <span>Логин *</span>
-          <input type="text" name="login" required placeholder="ivanov_ivan" />
+          <input
+            type="text"
+            name="login"
+            required
+            minlength="3"
+            maxlength="50"
+            pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{2,49}"
+            title="От 3 до 50 символов: латинские буквы, цифры и знаки _ . -"
+            autocomplete="username"
+            placeholder="ivanov_ivan"
+          />
         </label>
         <label class="field">
-          <span>Пароль (минимум 6 символов) *</span>
-          <input type="password" name="password" minlength="6" required />
+          <span>Пароль (минимум 8 символов: заглавная, строчная и цифра) *</span>
+          <input
+            type="password"
+            name="password"
+            required
+            minlength="8"
+            maxlength="128"
+            autocomplete="new-password"
+          />
+        </label>
+        <label class="field">
+          <span>Подтверждение пароля *</span>
+          <input
+            type="password"
+            name="password_confirm"
+            required
+            minlength="8"
+            maxlength="128"
+            autocomplete="new-password"
+            placeholder="Повторите пароль"
+          />
         </label>
         <label class="field">
           <span>Телефон *</span>
-          <input type="text" name="phone" required placeholder="+7 (900) 123-45-67" />
+          <input
+            type="tel"
+            name="phone"
+            required
+            maxlength="20"
+            autocomplete="tel"
+            placeholder="+7 (900) 123-45-67"
+          />
         </label>
         <label class="field">
           <span>Email *</span>
-          <input type="email" name="email" required placeholder="client@example.ru" />
+          <input
+            type="email"
+            name="email"
+            required
+            maxlength="100"
+            autocomplete="email"
+            placeholder="client@example.ru"
+          />
         </label>
         <label class="field">
-          <span>ИНН (необязательно)</span>
-          <input type="text" name="inn" maxlength="12" placeholder="12 цифр" />
+          <span>ИНН (необязательно, 10 или 12 цифр)</span>
+          <input
+            type="text"
+            name="inn"
+            maxlength="12"
+            pattern="\d{10}|\d{12}"
+            inputmode="numeric"
+            title="10 или 12 цифр"
+            placeholder="12 цифр"
+          />
         </label>
         <button type="submit" class="btn btn-primary">Зарегистрироваться</button>
       </form>

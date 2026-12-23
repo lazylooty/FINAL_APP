@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -17,6 +18,7 @@ from app.security import (
 )
 from app.templating import build_context, templates
 from app.utils import flash_redirect
+from app.validators import validate_registration
 
 router = APIRouter()
 
@@ -90,29 +92,37 @@ def register_page(
 def register_submit(
     login: str = Form(...),
     password: str = Form(...),
+    password_confirm: str = Form(""),
     full_name: str = Form(...),
     phone: str = Form(...),
     email: str = Form(...),
     inn: str = Form(""),
     db: Session = Depends(get_db),
 ):
-    clean_login = login.strip()
-    clean_name = full_name.strip()
-    clean_phone = phone.strip()
-    clean_email = email.strip()
+    data, errors = validate_registration(
+        login=login,
+        password=password,
+        password_confirm=password_confirm,
+        full_name=full_name,
+        phone=phone,
+        email=email,
+        inn=inn,
+    )
+    if errors:
+        return flash_redirect("/register", error=" ".join(errors))
 
-    if not clean_login or not clean_name or not clean_phone or not clean_email:
-        return flash_redirect("/register", error="Заполните все обязательные поля.")
-
-    if len(password) < 6:
-        return flash_redirect("/register", error="Пароль должен содержать минимум 6 символов.")
+    clean_login = data["login"]
+    clean_name = data["full_name"]
+    clean_phone = data["phone"]
+    clean_email = data["email"]
+    clean_inn = data["inn"]
 
     exists = (
         db.query(User)
         .filter(
-            (User.login == clean_login)
+            (func.lower(User.login) == clean_login)
+            | (func.lower(User.email) == clean_email)
             | (User.phone == clean_phone)
-            | (User.email == clean_email)
         )
         .first()
     )
@@ -130,12 +140,12 @@ def register_submit(
 
     new_user = User(
         id_role=client_role.id_role,
-        login=clean_login[:50],
+        login=clean_login,
         password_hash=hash_password(password),
-        full_name=clean_name[:150],
-        phone=clean_phone[:20],
-        email=clean_email[:100],
-        inn=inn.strip()[:12] or None,
+        full_name=clean_name,
+        phone=clean_phone,
+        email=clean_email,
+        inn=clean_inn,
         is_active=True,
     )
     try:
