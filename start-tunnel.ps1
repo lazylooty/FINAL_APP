@@ -1,6 +1,9 @@
 ﻿# Автоматический перезапуск бесплатного туннеля Tunnelmole к приложению на порту 8000.
-# Бесплатный туннель Tunnelmole закрывается примерно через 60 минут — скрипт сам поднимет новый
-# и покажет новую публичную ссылку.
+# Бесплатный туннель Tunnelmole закрывается примерно через 60 минут, а также может
+# переставать отвечать при смене VPN-адреса. Скрипт следит за доступностью ссылки:
+# - при закрытии процесса или если ссылка перестала отвечать — перезапускает туннель;
+# - показывает новую публичную ссылку;
+# - обновляет файл CURRENT_URL.md и пушит его в GitHub.
 #
 # Запуск: двойной клик по start-tunnel.bat (или):
 #   powershell -ExecutionPolicy Bypass -File .\start-tunnel.ps1
@@ -18,6 +21,23 @@ function Test-App {
         return $r.StatusCode -eq 200
     } catch {
         return $false
+    }
+}
+
+function Test-PublicLink {
+    param([string]$link)
+    try {
+        $r = Invoke-WebRequest -Uri "$link/health" -UseBasicParsing -TimeoutSec 10
+        return $r.StatusCode -eq 200
+    } catch {
+        return $false
+    }
+}
+
+function Stop-Tunnel {
+    param($proc)
+    if ($proc -and -not $proc.HasExited) {
+        & taskkill /F /T /PID $proc.Id 2>$null | Out-Null
     }
 }
 
@@ -84,35 +104,54 @@ while ($true) {
         if ($proc.HasExited) { break }
     }
 
-    if ($url) {
-        $url | Set-Content -Path $urlFile -Encoding UTF8
-        Write-Host ""
-        Write-Host "==================================================" -ForegroundColor Green
-        Write-Host " Публичная ссылка: $url" -ForegroundColor Green
-        Write-Host "==================================================" -ForegroundColor Green
-        Write-Host "Ссылка также сохранена в файле tunnel-url.txt"
-
-        # Проверяем, что туннель реально отвечает
-        $ok = $false
-        for ($j = 0; $j -lt 10; $j++) {
-            Start-Sleep -Seconds 2
-            try {
-                $resp = Invoke-WebRequest -Uri "$url/health" -UseBasicParsing -TimeoutSec 8
-                if ($resp.StatusCode -eq 200) { $ok = $true; break }
-            } catch { }
-        }
-        if ($ok) {
-            Write-Host "Туннель работает. Не закрывай это окно." -ForegroundColor Green
-            Publish-Link $url
-        } else {
-            Write-Host "Туннель запущен, но ссылка пока не отвечает. Проверь VPN/интернет — при обрыве туннель перезапустится сам." -ForegroundColor Yellow
-        }
-    } else {
+    if (-not $url) {
         Write-Host "Не удалось получить ссылку, перезапуск через 5 секунд..." -ForegroundColor Yellow
+        Stop-Tunnel $proc
+        Start-Sleep -Seconds 5
+        continue
     }
 
-    $proc.WaitForExit()
+    $url | Set-Content -Path $urlFile -Encoding UTF8
     Write-Host ""
-    Write-Host "$(Get-Date -Format 'HH:mm:ss') Туннель остановился (у бесплатного Tunnelmole лимит ~60 минут). Перезапускаю..." -ForegroundColor Yellow
-    Start-Sleep -Seconds 3
+    Write-Host "==================================================" -ForegroundColor Green
+    Write-Host " Публичная ссылка: $url" -ForegroundColor Green
+    Write-Host "==================================================" -ForegroundColor Green
+    Write-Host "Ссылка также сохранена в файле tunnel-url.txt"
+
+    # Ждём, пока туннель реально начнёт отвечать
+    $ok = $false
+    for ($j = 0; $j -lt 15; $j++) {
+        Start-Sleep -Seconds 2
+        if (Test-PublicLink $url) { $ok = $true; break }
+        if ($proc.HasExited) { break }
+    }
+
+    if (-not $ok) {
+        Write-Host "Туннель не отвечает (проверь VPN/интернет). Перезапускаю..." -ForegroundColor Yellow
+        Stop-Tunnel $proc
+        Start-Sleep -Seconds 4
+        continue
+    }
+
+    Write-Host "Туннель работает. Слежу за доступностью..." -ForegroundColor Green
+    Publish-Link $url
+
+    # Следим: процесс жив и ссылка отвечает. При сбое — перезапуск.
+    $fails = 0
+    while (-not $proc.HasExited) {
+        Start-Sleep -Seconds 20
+        if ($proc.HasExited) { break }
+        if (Test-PublicLink $url) {
+            $fails = 0
+        } else {
+            $fails++
+            Write-Host "($(Get-Date -Format 'HH:mm:ss')) Ссылка не отвечает ($fails/2)..." -ForegroundColor Yellow
+            if ($fails -ge 2) { break }
+        }
+    }
+
+    Stop-Tunnel $proc
+    Write-Host ""
+    Write-Host "$(Get-Date -Format 'HH:mm:ss') Туннель остановился. Перезапускаю..." -ForegroundColor Yellow
+    Start-Sleep -Seconds 4
 }
